@@ -1,0 +1,54 @@
+# Xilinx ISE generated build & cache files
+build/
+xst/
+_xmsgs/
+iseconfig/
+*.ngc
+*.ngd
+*.ncd
+*.pcf
+*.twr
+*.twx
+*.bgn
+*.drc
+*.bit
+*.pad
+*.par
+*.ptwx
+*.unroutes
+*.xpi
+*.map
+*.mrp
+*.ngm
+*.bld
+*.lso
+*.prj
+*.stx
+*.xst
+*.gise
+*.xwbt
+*_summary.html
+*_bitgen.xwbt
+*_usage.xml
+*_envsettings.html
+webtalk_pn.xml
+ise_impact.cmd
+_ngo/
+
+# Simulation binaries and waveforms
+sim/sim_*
+sim/*.vcd
+sim/*.vvp
+
+# LaTeX intermediate files
+*.aux
+*.log
+*.out
+*.toc
+*.fls
+*.fdb_latexmk
+
+# OS / Editor
+.DS_Store
+*.swp
+*~
