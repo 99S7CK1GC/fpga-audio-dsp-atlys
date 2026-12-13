@@ -100,43 +100,60 @@ module ac97_controller (
             send_reg_cmd <= 1'b0;
             reg_addr     <= 7'd0;
             reg_data     <= 16'd0;
-            codec_ready  <= 1'b0;
         end else if (bit_cnt == 8'd255) begin // At end of each frame
             case (cfg_step)
-                4'd0: begin // Wait 500 frames for codec PLL to lock (~10 ms)
-                    if (frame_wait < 16'd500) begin
+                4'd0: begin // Wait 1000 frames for codec PLL to lock (~20 ms)
+                    if (frame_wait < 16'd1000) begin
                         frame_wait <= frame_wait + 1'b1;
                     end else begin
-                        cfg_step <= 4'd1;
+                        frame_wait <= 16'd0;
+                        cfg_step   <= 4'd1;
                     end
                 end
-                4'd1: begin // Reg 0x02: Master Volume (0 dB)
+                4'd1: begin // Reg 0x26: Powerdown Control (0x0000 = Power ON all)
                     send_reg_cmd <= 1'b1;
-                    reg_addr     <= 7'h02;
+                    reg_addr     <= 7'h26;
                     reg_data     <= 16'h0000;
                     cfg_step     <= 4'd2;
                 end
-                4'd2: begin // Reg 0x04: Headphone Volume (0 dB)
+                4'd2: begin // Reg 0x02: Master Volume (0 dB, unmuted)
                     send_reg_cmd <= 1'b1;
-                    reg_addr     <= 7'h04;
+                    reg_addr     <= 7'h02;
                     reg_data     <= 16'h0000;
                     cfg_step     <= 4'd3;
                 end
-                4'd3: begin // Reg 0x1A: Record Select (0x0404 = Line-In, 0x0000 = Mic-In)
+                4'd3: begin // Reg 0x04: Headphone Volume (0 dB, unmuted)
                     send_reg_cmd <= 1'b1;
-                    reg_addr     <= 7'h1A;
-                    reg_data     <= 16'h0404; // Default to Line-In
+                    reg_addr     <= 7'h04;
+                    reg_data     <= 16'h0000;
                     cfg_step     <= 4'd4;
                 end
-                4'd4: begin // Reg 0x1C: Record Gain (+12 dB)
+                4'd4: begin // Reg 0x18: PCM Out Volume (0 dB, unmuted)
                     send_reg_cmd <= 1'b1;
-                    reg_addr     <= 7'h1C;
+                    reg_addr     <= 7'h18;
                     reg_data     <= 16'h0808;
                     cfg_step     <= 4'd5;
                 end
-                4'd5: begin // Initialization finished
+                4'd5: begin // Reg 0x1A: Record Select (0x0404 = Line-In)
+                    send_reg_cmd <= 1'b1;
+                    reg_addr     <= 7'h1A;
+                    reg_data     <= 16'h0404;
+                    cfg_step     <= 4'd6;
+                end
+                4'd6: begin // Reg 0x1C: Record Gain (+12 dB)
+                    send_reg_cmd <= 1'b1;
+                    reg_addr     <= 7'h1C;
+                    reg_data     <= 16'h0808;
+                    cfg_step     <= 4'd7;
+                end
+                4'd7: begin // Pause 16 frames, then refresh config loop
                     send_reg_cmd <= 1'b0;
-                    codec_ready  <= 1'b1;
+                    if (frame_wait < 16'd16) begin
+                        frame_wait <= frame_wait + 1'b1;
+                    end else begin
+                        frame_wait <= 16'd0;
+                        cfg_step   <= 4'd1;
+                    end
                 end
                 default: begin
                     send_reg_cmd <= 1'b0;
@@ -146,12 +163,12 @@ module ac97_controller (
     end
 
     // -------------------------------------------------------------------------
-    // 4. Serializer: Outgoing Data Stream (SDATA_OUT on falling edge of bitclk)
+    // 4. Serializer: Outgoing Data Stream (SDATA_OUT driven on rising edge, sampled by LM4550 on falling edge)
     // -------------------------------------------------------------------------
     reg [17:0] latched_dac_left;
     reg [17:0] latched_dac_right;
 
-    always @(negedge ac97_bitclk or negedge ac97_reset) begin
+    always @(posedge ac97_bitclk or negedge ac97_reset) begin
         if (!ac97_reset) begin
             ac97_sdo          <= 1'b0;
             latched_dac_left  <= 18'd0;
@@ -263,7 +280,13 @@ module ac97_controller (
             rx_shift_right <= 18'd0;
             adc_left       <= 18'd0;
             adc_right      <= 18'd0;
+            codec_ready    <= 1'b0;
         end else begin
+            // Sample Slot 0 Bit 15 (Codec Ready flag from LM4550 on bit_cnt == 2)
+            if (bit_cnt == 8'd2) begin
+                codec_ready <= ac97_sdi;
+            end
+
             // Sample Slot 3 (bits 56 to 73: Left Audio ADC)
             if (bit_cnt >= 8'd56 && bit_cnt <= 8'd73) begin
                 rx_shift_left <= {rx_shift_left[16:0], ac97_sdi};

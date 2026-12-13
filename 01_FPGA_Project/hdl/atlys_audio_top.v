@@ -44,6 +44,7 @@ module atlys_audio_top (
     wire [17:0] dds_pcm;
     reg  [17:0] dac_left;
     reg  [17:0] dac_right;
+    reg  [25:0] hb_counter = 26'd0;
 
     // -------------------------------------------------------------------------
     // 2. Direct Digital Synthesizer (DDS Sine Wave Generator)
@@ -57,6 +58,26 @@ module atlys_audio_top (
     );
 
     // -------------------------------------------------------------------------
+    // 2b. Optional Tense Pulsing Siren (SW[3] = 1)
+    // -------------------------------------------------------------------------
+    reg [15:0] siren_div = 16'd0;
+    reg        siren_sq  = 1'b0;
+    wire       siren_hi  = hb_counter[22]; // Alternates pitch ~6 times/sec
+    wire [15:0] siren_period = siren_hi ? 16'd4654 : 16'd6981; // ~1320 Hz / ~880 Hz at 12.288 MHz
+    always @(posedge ac97_bitclk or negedge reset_n) begin
+        if (!reset_n) begin
+            siren_div <= 16'd0;
+            siren_sq  <= 1'b0;
+        end else if (siren_div >= siren_period) begin
+            siren_div <= 16'd0;
+            siren_sq  <= ~siren_sq;
+        end else begin
+            siren_div <= siren_div + 1'b1;
+        end
+    end
+    wire [17:0] siren_pcm = siren_sq ? 18'sd65535 : -18'sd65535;
+
+    // -------------------------------------------------------------------------
     // 3. Audio Source Multiplexer
     // -------------------------------------------------------------------------
     always @(*) begin
@@ -64,6 +85,10 @@ module atlys_audio_top (
             // Mute active
             dac_left  = 18'sd0;
             dac_right = 18'sd0;
+        end else if (sw[3]) begin
+            // SW[3] == 1: Tense Pulsing Siren
+            dac_left  = siren_pcm;
+            dac_right = siren_pcm;
         end else if (!sw[0]) begin
             // SW[0] == 0: Direct Digital Synthesis Sine Wave Test Tone
             dac_left  = dds_pcm;
@@ -97,7 +122,6 @@ module atlys_audio_top (
     // -------------------------------------------------------------------------
     // 5. Diagnostics: 1 Hz Heartbeat Blinker on 100 MHz clock
     // -------------------------------------------------------------------------
-    reg [25:0] hb_counter = 26'd0;
     always @(posedge clk or negedge reset_n) begin
         if (!reset_n) begin
             hb_counter <= 26'd0;

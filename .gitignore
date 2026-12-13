@@ -34,6 +34,20 @@ iseconfig/
 webtalk_pn.xml
 ise_impact.cmd
 _ngo/
+*.cmd_log
+*.ngr
+*.syr
+*.xrpt
+*_pad.csv
+*_pad.txt
+*_summary.xml
+*.tfi
+pa.fromNetlist.tcl
+par_usage_statistics.html
+usage_statistics_webtalk.html
+planAhead_pid*.debug
+planAhead_run_*/
+xlnx_auto_0_xdb/
 
 # Simulation binaries and waveforms
 sim/sim_*

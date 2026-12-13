@@ -53,8 +53,8 @@ module dds_sine_gen (
     wire [7:0] lut_addr = phase_acc[23:16];
 
     // Sine Lookup Table (18-bit signed PCM: -131071 to +131071)
-    // Quarter-wave symmetry or 256-word direct table
-    reg signed [17:0] sine_lut [0:255];
+    // Distributed RAM avoids Spartan-6 RAMB8BWER initialization errata (AR#39999)
+    (* ram_style = "distributed" *) reg signed [17:0] sine_lut [0:255];
 
     initial begin
         // Initialize lookup table with mathematical sine values: round(131071 * sin(2*pi*i/256))
